@@ -54,12 +54,12 @@ def load_store():
             persist_directory=DB_DIR,
             embedding_function=embeddings
         )
-
+        
     docs = load_transcripts()
 
     chunks = RecursiveCharacterTextSplitter(
-        chunk_size=1000,
-        chunk_overlap=150,
+        chunk_size=750,
+        chunk_overlap=100,
     ).split_documents(docs)
 
     return Chroma.from_documents(
