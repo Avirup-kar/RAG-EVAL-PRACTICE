@@ -1,0 +1,18 @@
+[project]
+name = "rag-eval-practice"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "chromadb>=1.5.9",
+    "deepeval>=4.3.7",
+    "groq>=1.7.0",
+    "langchain-chroma>=1.2.0",
+    "langchain-core>=1.9.2",
+    "langchain-groq>=1.2.1",
+    "langchain-text-splitters>=1.2.0",
+    "pytest>=9.2.0",
+    "python-dotenv>=1.2.4",
+    "sentence-transformers>=6.3.0",
+]
