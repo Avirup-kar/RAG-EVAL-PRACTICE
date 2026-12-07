@@ -160,7 +160,7 @@ def load_store():
 # 4. RETRIEVER
 def build_retriever():
     return load_store().as_retriever(
-        search_kwargs={"k": 5}
+        search_kwargs={"k": 6}
     )
 
 
