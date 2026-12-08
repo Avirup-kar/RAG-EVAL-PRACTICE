@@ -15,47 +15,35 @@ load_dotenv()
 class GroqJudge(DeepEvalBaseLLM):
     def __init__(self, model_name: str = "openai/gpt-oss-120b"):
         self.model_name = model_name
-        self.client = Groq(api_key=os.getenv("GROQ_API_KEY"))
-        self.async_client = AsyncGroq(api_key=os.getenv("GROQ_API_KEY"))
+        key = os.getenv("GROQ_API_KEY")
+        self.client, self.async_client = Groq(api_key=key), AsyncGroq(api_key=key)
 
     def load_model(self):
         return self.client
 
-    def _build_messages(self, prompt: str, schema: BaseModel | None):
-        if schema is None:
-            return [{"role": "user", "content": prompt}], None
-        # Groq's JSON mode needs the word "JSON" in the prompt
-        system = (
-            "Respond ONLY with valid JSON matching this schema:\n"
-            f"{json.dumps(schema.model_json_schema())}"
-        )
-        return (
-            [{"role": "system", "content": system},
-             {"role": "user", "content": prompt}],
-            {"type": "json_object"},
-        )
-
-    def generate(self, prompt: str, schema: BaseModel | None = None):
-        messages, fmt = self._build_messages(prompt, schema)
-        kwargs = {"response_format": fmt} if fmt else {}
-        resp = self.client.chat.completions.create(
-            model=self.model_name, messages=messages, temperature=0, **kwargs
-        )
-        text = resp.choices[0].message.content
-        return schema(**json.loads(text)) if schema else text
-
-    async def a_generate(self, prompt: str, schema: BaseModel | None = None):
-        messages, fmt = self._build_messages(prompt, schema)
-        kwargs = {"response_format": fmt} if fmt else {}
-        resp = await self.async_client.chat.completions.create(
-            model=self.model_name, messages=messages, temperature=0, **kwargs
-        )
-        text = resp.choices[0].message.content
-        return schema(**json.loads(text)) if schema else text
-
     def get_model_name(self):
         return self.model_name
 
+    def _args(self, prompt, schema):
+        if schema is None:
+            return dict(model=self.model_name, temperature=0,
+                        messages=[{"role": "user", "content": prompt}])
+        system = f"Respond ONLY with valid JSON matching this schema:\n{json.dumps(schema.model_json_schema())}"
+        return dict(model=self.model_name, temperature=0,
+                    response_format={"type": "json_object"},
+                    messages=[{"role": "system", "content": system},
+                              {"role": "user", "content": prompt}])
+
+    @staticmethod
+    def _parse(resp, schema):
+        text = resp.choices[0].message.content
+        return schema(**json.loads(text)) if schema else text
+
+    def generate(self, prompt, schema=None):
+        return self._parse(self.client.chat.completions.create(**self._args(prompt, schema)), schema)
+
+    async def a_generate(self, prompt, schema=None):
+        return self._parse(await self.async_client.chat.completions.create(**self._args(prompt, schema)), schema)
 
 # --- Test cases ---
 case_1 = LLMTestCase(

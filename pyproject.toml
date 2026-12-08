@@ -13,6 +13,7 @@ dependencies = [
     "langchain-google-genai>=4.5.4",
     "langchain-groq>=1.2.1",
     "langchain-text-splitters>=1.2.0",
+    "openai>=3.65.0",
     "pytest>=9.2.0",
     "python-dotenv>=1.2.4",
     "sentence-transformers>=6.3.0",
