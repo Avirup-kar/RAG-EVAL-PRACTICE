@@ -160,7 +160,7 @@ def load_store():
 # 4. RETRIEVER
 def build_retriever():
     return load_store().as_retriever(
-        search_kwargs={"k": 6}
+        search_kwargs={"k": 5}
     )
 
 
@@ -170,7 +170,7 @@ if __name__ == "__main__":
     retriever = build_retriever()
 
     results = retriever.invoke(
-        "what is regression testing and how is it working?"
+        "why can't we test llm apps the same way we test normal software?"
     )
 
     for r in results:

@@ -1,0 +1,92 @@
+[
+  {
+    "id": "g001",
+    "query": "Compare privacy risks of public APIs (e.g., Anthropic) vs on‑prem open‑source models for our needs.",
+    "ideal_answer": "**Privacy‑risk comparison**\n\n| Aspect | Public APIs (e.g., Anthropic) | On‑prem open‑source model |\n|--------|------------------------------|--------------------------|\n| **Data leaving your network** | Sent to the provider’s servers; the provider may log inputs/outputs for monitoring, debugging, or model improvement (subject to their privacy policy). | Stays entirely on your own hardware; no external transmission, so no third‑party logging. |\n| **Control over retention** | You rely on the vendor’s data‑retention policies; you may have limited ability to delete specific queries. | You control storage and can purge logs immediately. |\n| **Regulatory compliance** | Must ensure the vendor’s compliance (e.g., GDPR, CCPA) matches your requirements; any breach on their side could affect you. | Compliance is your responsibility; you can implement whatever safeguards you need. |\n| **Operational security** | Security of the API endpoint is managed by the vendor; you need to protect API keys but otherwise trust their infrastructure. | You must secure the servers, network, and model artifacts yourself (patching, access controls, etc.). |\n| **Risk level for your use case** | You stated you are **not handling sensitive data**, so the exposure risk is low; public APIs are a practical, low‑maintenance option. | Provides the highest privacy isolation, but adds overhead (hardware, maintenance) without a clear benefit given the data sensitivity. |\n\n**Bottom line:**  \n- If you truly have no sensitive or regulated data, the privacy risk of using a public API like Anthropic is modest and may be acceptable.  \n- On‑prem open‑source models eliminate external data exposure but require you to manage security and infrastructure yourself.  \n\nChoose the option that balances your tolerance for external data transmission against the operational cost of maintaining on‑prem servers.",
+    "source": "TODO-verify"
+  },
+  {
+    "id": "g002",
+    "query": "What cost or reliability factors make Muse Spark 1.1 unusable, and how adjust ranking weights?",
+    "ideal_answer": "**Why Muse Spark 1.1 is unusable**\n\n- **Cost:** Its licensing/usage fees exceed the > 5 lakh ₹ monthly budget you have set, so it cannot be kept in the shortlist.  \n- **Reliability:** Reported SLA or uptime figures are lower than the other candidates, making it risky for production use.\n\n**How to adjust the ranking weights**\n\n1. **Add a cost factor** – normalize the monthly cost (0 = most expensive, 1 = cheapest) and give it a weight (e.g., 0.1).  \n2. **Re‑balance existing weights** – if you keep only coding and latency, you might shift to something like:  \n   - Coding capability = 0.8  \n   - Latency = 0.1  \n   - Cost = 0.1  \n3. **If latency becomes more critical**, increase its weight (e.g., coding 0.7, latency 0.3) and reduce the coding weight accordingly.\n\nBy normalizing cost alongside coding and latency and tweaking the weight distribution, Muse Spark 1.1 will be automatically penalized for its high price or low reliability, and the final ranking will reflect the true constraints of your project.",
+    "source": "TODO-verify"
+  },
+  {
+    "id": "g003",
+    "query": "Explain how the offline‑online loop self‑improves and how annotation queues facilitate it.",
+    "ideal_answer": "The offline‑online loop works as a continuous feedback cycle:\n\n1. **Offline training & evaluation** – You build a model on the current offline data set and test it.  \n2. **Production (online) deployment** – The model is put into service.  \n3. **Failure capture** – When the live system makes mistakes, those failing cases are collected.  \n4. **Annotation queue** – Each failure is placed in an annotation queue where a human adds a brief description of what went wrong (the “annotation”).  \n5. **Data enrichment** – The annotated failures are merged back into the offline data set, expanding it with real‑world error examples.  \n6. **Re‑training & re‑evaluation** – The enlarged offline set is used to retrain and re‑evaluate the model, producing a better version that is redeployed online.\n\nBy repeatedly feeding online failures (via annotated queues) into the offline training pool, the system “self‑improves”: each deployment learns from its own mistakes, closing the loop between offline evaluation and online performance.",
+    "source": "TODO-verify"
+  },
+  {
+    "id": "g004",
+    "query": "After renaming to Golden data set, did evaluation start, and which model version was used?",
+    "ideal_answer": "Yes, after renaming the file to **Golden data set** the evaluation started, and it is being run with the **5.6 Terra** model version.",
+    "source": "TODO-verify"
+  },
+  {
+    "id": "g005",
+    "query": "If your project required all 8 capabilities, which LLM benchmark would you prioritize?",
+    "ideal_answer": "If you need to assess **all 8 capabilities**, prioritize the **HELM (Holistic Evaluation of Language Models)** benchmark. HELM is designed to evaluate a wide range of model abilities—accuracy, robustness, fairness, efficiency, and more—making it the most comprehensive choice when you must cover every capability in a single evaluation.",
+    "source": "TODO-verify"
+  },
+  {
+    "id": "g006",
+    "query": "Compare GPT‑4O’s 56% to O1’s 78% and experts’ 69.7%, giving the % gaps.",
+    "ideal_answer": "- GPT‑4O vs. O1: 78 % − 56 % = **22 percentage‑points lower**.  \n- GPT‑4O vs. experts: 69.7 % − 56 % = **13.7 percentage‑points lower**.  \n- O1 vs. experts: 78 % − 69.7 % = **8.3 percentage‑points higher**.",
+    "source": "TODO-verify"
+  },
+  {
+    "id": "g007",
+    "query": "Imagine testing two models side‑by‑side; which 5‑shot, no‑CoT prompt and temp‑0 setup ensures reliable MMLU?",
+    "ideal_answer": "Use the exact MMLU prompt that the benchmark defines:\n\n1. **System prompt** – identical to the original MMLU system prompt (the one used in the 2020 public release).  \n2. **User prompt** – a single question followed by **five exemplars** (question + answer only; no “let’s think step‑by‑step” or any chain‑of‑thought).  \n3. **Generation settings** – `temperature=0`, `max_tokens` just enough for a short answer, no sampling, no top‑p.  \n\nWhen both models are evaluated with this **5‑shot, no‑CoT, temperature‑0** configuration and the same system prompt, their scores are directly comparable and reliable.",
+    "source": "TODO-verify"
+  },
+  {
+    "id": "g008",
+    "query": "Why did GROK surpass GPT/Chemiketri on golden set Q2 despite faster speed and 55% accuracy?",
+    "ideal_answer": "GROK succeeded on question 2 because, even though its overall accuracy hovers around 55 %, it processed the task faster and without generating any errors. That combination let it handle the golden‑set Q2 correctly, whereas GPT and Chemiketri both failed on the same item.",
+    "source": "TODO-verify"
+  },
+  {
+    "id": "g009",
+    "query": "Compare how label errors and the English‑only design each impact MMLU’s reliability.",
+    "ideal_answer": "Label errors undermine **internal reliability**: about 6.5 % of the 14 k questions are incorrectly keyed, so even a perfect model cannot achieve 100 % and scores are systematically biased by these mistakes.\n\nThe English‑only, Western‑curriculum design harms **external reliability**: the benchmark tests only English‑language knowledge and a narrow set of topics, so its results do not generalize to multilingual contexts or non‑Western curricula.\n\nIn short, label errors make the scores themselves noisy, while the English‑only design limits the benchmark’s applicability to broader, real‑world knowledge domains. Both reduce MMLU’s overall reliability, but in different dimensions.",
+    "source": "TODO-verify"
+  },
+  {
+    "id": "g010",
+    "query": "Which benchmark hit 38% accuracy after G3 Pro’s release, and what does that 38% denote?",
+    "ideal_answer": "The benchmark is the **Humanities Last Exam** (the large‑scale, expert‑authored test described in the passage). The **38 %** refers to the **accuracy rate**—the proportion of questions that models answered correctly on this benchmark after the release of G3 Pro.",
+    "source": "TODO-verify"
+  },
+  {
+    "id": "g011",
+    "query": "What dissatisfaction with the first live session led the speaker to redo it better prepared?",
+    "ideal_answer": "The speaker was unhappy with the first live session—feeling it was poorly prepared and didn’t teach effectively—so they decided to redo it with better preparation to improve the delivery.",
+    "source": "TODO-verify"
+  },
+  {
+    "id": "g012",
+    "query": "Analyze Hewane's AI Engineering for advanced AI governance frameworks and deployment pipelines.",
+    "ideal_answer": "Chip Hewane’s **AI Engineering** is widely regarded as a solid introductory resource for building and managing AI systems. Although the book isn’t exhaustively detailed on every niche topic, it does cover the core components needed for **advanced AI governance** and **deployment pipelines**, including:\n\n* **Governance frameworks** – principles for model accountability, risk assessment, and compliance that can be adapted into formal governance policies.  \n* **Deployment pipelines** – end‑to‑end CI/CD‑style workflows for model versioning, testing, monitoring, and rollback, which map well onto production‑grade AI ops.  \n* **System‑design patterns** – modular architecture and data‑lineage practices that support traceability and auditability—key for governance.\n\nOverall, Hewane’s book is a good starting point for anyone looking to design robust AI governance structures and scalable deployment pipelines, even if you’ll need supplemental, more specialized material for deep‑dive implementations.",
+    "source": "TODO-verify"
+  },
+  {
+    "id": "g013",
+    "query": "Compare the alert system's sudden‑increase detection with captured eval pipelines' monitoring role.",
+    "ideal_answer": "The alert system is a **reactive monitor**: it watches a metric in real‑time, and if the value spikes within the last hour it immediately fires an alert so you can intervene.\n\nThe captured‑eval “pipeline” (actually a series of steps, not a true pipeline) serves a **proactive monitoring role**: it gathers and processes the logged‑in data, feeding the metrics that the alert system later watches.\n\nIn short, the captured‑eval steps provide the data and context, while the alert system watches that data for sudden increases and triggers notifications. Both are part of the same monitoring chain, but one is data collection/processing and the other is spike detection and alerting.",
+    "source": "TODO-verify"
+  },
+  {
+    "id": "g014",
+    "query": "How does the 58% vs 91% gap inform needed LLM improvements, given benchmark saturation?",
+    "ideal_answer": "The 58 % vs 91 % gap shows that current LLMs still lag far behind top human performance on the benchmark. Even though the test has become saturated—new models are now reaching the top‑human baseline—it remains a clear signal of where improvements are needed:\n\n* **Reasoning and problem‑solving** – the biggest shortfall is in the deeper logical steps that humans handle well.\n* **Domain knowledge depth** – models must acquire more precise, up‑to‑date information to close the gap.\n* **Robustness to exam‑style questions** – handling varied phrasing and multi‑step calculations still hurts performance.\n\nBecause the benchmark is saturating, developers should use the 58 %–91 % difference as a diagnostic rather than a final score, and then push LLMs on newer, harder evaluations that stress the same skills. Closing this gap will require richer training data, better reasoning architectures, and fine‑tuning on targeted exam‑type tasks.",
+    "source": "TODO-verify"
+  },
+  {
+    "id": "g015",
+    "query": "Contrast residual issues after component evals vs after pipeline eval in a RAG system.",
+    "ideal_answer": "**Residual issues after component‑level evals vs. after the full‑pipeline eval**\n\n| Scope | What the eval checks | Typical residual problems that can still appear |\n|------|----------------------|-----------------------------------------------|\n| **Retriever‑only eval** | Recall/precision of retrieved passages, relevance to the query. | • Passage‑to‑query mismatch in edge cases (rare terminology, ambiguous queries).<br>• Bias toward frequently‑seen documents that hurts niche topics.<br>• Latency or scaling problems that only surface under load. |\n| **Generator‑only eval** | Fluency, factuality, hallucination rate when fed *ideal* context. | • Failure to ground answers when the context is noisy or incomplete.<br>• Over‑reliance on internal knowledge that conflicts with retrieved facts.<br>• Prompt‑sensitivity that isn’t captured by static test sets. |\n| **Pipeline (retriever + generator) eval** | End‑to‑end relevance, correctness, and coherence with the actual retrieved docs. | • Error propagation: a marginally irrelevant passage can trigger a hallucination that the generator eval missed.<br>• Mismatched token limits – the generator may truncate crucial retrieved info.<br>• Interaction bugs (e.g., wrong passage ordering, duplicate docs) that only appear when the two modules are wired together.<br>• Distribution shift between eval data and real‑world queries (different query styles, domains). |\n| **After all three evals pass** | You have confidence that each piece works in isolation and that the combined flow works on the test set. | • Edge‑case queries not covered by the test set.<br>• Runtime issues (memory spikes, timeouts) that only emerge in production traffic.<br>• User‑specific expectations (tone, length, safety) that were not part of the metrics.<br>• Continuous drift of the knowledge base or retriever index. |\n\n**Bottom line:** Even when the three evals (retriever, generator, pipeline) all succeed, residual problems can still arise from integration quirks, out‑of‑distribution queries, resource constraints, and aspects not captured by the evaluation metrics. A final “yes” is unsafe; you need ongoing monitoring and targeted tests for those remaining failure modes.",
+    "source": "TODO-verify"
+  }
+]
