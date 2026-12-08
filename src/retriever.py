@@ -170,7 +170,7 @@ if __name__ == "__main__":
     retriever = build_retriever()
 
     results = retriever.invoke(
-        "what is regression testing?"
+        "what is regression testing and how is it working?"
     )
 
     for r in results:
