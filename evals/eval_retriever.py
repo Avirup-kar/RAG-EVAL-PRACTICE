@@ -1,6 +1,6 @@
 # eval_retriever.py
 import json
-import os
+import os, re, json, time, asyncio, random
 
 from deepeval.models import DeepEvalBaseLLM
 from dotenv import load_dotenv
@@ -8,6 +8,8 @@ from dotenv import load_dotenv
 from deepeval import evaluate
 from deepeval.test_case import LLMTestCase
 from deepeval.metrics import ContextualRecallMetric, ContextualPrecisionMetric
+from google import genai
+from google.genai import types, errors
 from groq import AsyncGroq, Groq
 from openai import OpenAI, AsyncOpenAI
 import openai
@@ -17,19 +19,12 @@ from evals.harness import load_goldens, summarize_by_metric, print_summary
 
 load_dotenv()
 
-
-import asyncio
-import re
-import time
-
+RETRYABLE = {429, 500, 503, 504}
 
 class GeminiJudge(DeepEvalBaseLLM):
     def __init__(self, model_name: str | None = None):
         self.model_name = model_name or os.getenv("JUDGE_MODEL", "gemini-3.1-flash-lite")
-        key = os.getenv("GOOGLE_API_KEY")
-        url = "https://generativelanguage.googleapis.com/v1beta/openai/"
-        self.client = OpenAI(api_key=key, base_url=url, max_retries=0)
-        self.async_client = AsyncOpenAI(api_key=key, base_url=url, max_retries=0)
+        self.client = genai.Client(api_key=os.getenv("GOOGLE_API_KEY"))
         self._lock = None
 
     def load_model(self):
@@ -38,15 +33,14 @@ class GeminiJudge(DeepEvalBaseLLM):
     def get_model_name(self):
         return self.model_name
 
-    def _args(self, prompt, schema):
+    def _config(self, schema):
         if schema is None:
-            return dict(model=self.model_name, temperature=0,
-                        messages=[{"role": "user", "content": prompt}])
-        system = f"Respond ONLY with valid JSON matching this schema:\n{json.dumps(schema.model_json_schema())}"
-        return dict(model=self.model_name, temperature=0,
-                    response_format={"type": "json_object"},
-                    messages=[{"role": "system", "content": system},
-                              {"role": "user", "content": prompt}])
+            return types.GenerateContentConfig(temperature=0)
+        return types.GenerateContentConfig(
+            temperature=0,
+            response_mime_type="application/json",
+            response_json_schema=schema.model_json_schema(),
+        )
 
     @staticmethod
     def _clean(obj):
@@ -58,7 +52,7 @@ class GeminiJudge(DeepEvalBaseLLM):
 
     @staticmethod
     def _parse(resp, schema):
-        text = resp.choices[0].message.content
+        text = resp.text
         if not schema:
             return text
         start, end = text.find("{"), text.rfind("}")
@@ -66,17 +60,24 @@ class GeminiJudge(DeepEvalBaseLLM):
 
     @staticmethod
     def _wait_time(err, attempt):
-        m = re.search(r"(?:try again|retry) in ([\d.]+)\s*s", str(err))
-        return (float(m.group(1)) if m else 5 * (attempt + 1)) + 1
+        m = re.search(r"(?:try again|retry) in ([\d.]+)\s*s", str(err), re.I)
+        if m:
+            return float(m.group(1)) + 1
+        # exponential backoff with jitter, capped at 60s
+        return min(60, 2 ** attempt * 3) + random.uniform(0, 2)
 
     def generate(self, prompt, schema=None):
         for attempt in range(10):
             try:
-                resp = self.client.chat.completions.create(**self._args(prompt, schema))
+                resp = self.client.models.generate_content(
+                    model=self.model_name, contents=prompt, config=self._config(schema)
+                )
                 return self._parse(resp, schema)
-            except openai.RateLimitError as e:
+            except errors.APIError as e:
+                if e.code not in RETRYABLE:
+                    raise
                 time.sleep(self._wait_time(e, attempt))
-        raise RuntimeError("Rate limit: gave up after 10 retries")
+        raise RuntimeError("Gave up after 10 retries (rate limit / server overload)")
 
     async def a_generate(self, prompt, schema=None):
         if self._lock is None:
@@ -84,11 +85,15 @@ class GeminiJudge(DeepEvalBaseLLM):
         async with self._lock:
             for attempt in range(10):
                 try:
-                    resp = await self.async_client.chat.completions.create(**self._args(prompt, schema))
+                    resp = await self.client.aio.models.generate_content(
+                        model=self.model_name, contents=prompt, config=self._config(schema)
+                    )
                     return self._parse(resp, schema)
-                except openai.RateLimitError as e:
+                except errors.APIError as e:
+                    if e.code not in RETRYABLE:
+                        raise
                     await asyncio.sleep(self._wait_time(e, attempt))
-        raise RuntimeError("Rate limit: gave up after 10 retries")  # Gemini judge; differs from the earlier Groq runs
+        raise RuntimeError("Gave up after 10 retries (rate limit / server overload)")
 
 GOLDEN_PATH = "goldens/retriever_goldens.json"
 JUDGE_MODEL = GeminiJudge()   # NOTE: differs from the other evals (gpt-4o-mini)
@@ -129,8 +134,8 @@ def run(retriever):
         hyperparameters={
             "retriever": "base_k5",          # vs "reranked" when you swap it in
             "embedding_model": "gemini-embedding-001",
-            "chunk_size": 750,
-            "chunk_overlap": 100,
+            "chunk_size": 1000,
+            "chunk_overlap": 150,
             "top_k": 5,
             "judge_model": JUDGE_MODEL.get_model_name(),
             "golden_set": GOLDEN_PATH,

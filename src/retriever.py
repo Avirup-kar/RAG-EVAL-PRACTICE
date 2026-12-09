@@ -170,7 +170,7 @@ if __name__ == "__main__":
     retriever = build_retriever()
 
     results = retriever.invoke(
-        "why can't we test llm apps the same way we test normal software?"
+        "what is regression testing?"
     )
 
     for r in results:
