@@ -10,12 +10,10 @@ from deepeval.test_case import LLMTestCase
 from deepeval.metrics import ContextualRecallMetric, ContextualPrecisionMetric
 from google import genai
 from google.genai import types, errors
-from groq import AsyncGroq, Groq
-from openai import OpenAI, AsyncOpenAI
-import openai
 
 from src.retriever import build_retriever
 from evals.harness import load_goldens, summarize_by_metric, print_summary
+from src.reranker import RerankingRetriever
 
 load_dotenv()
 
@@ -97,7 +95,7 @@ THRESHOLD = 0.7
 
 def run(retriever):
     # 1. LOAD the golden set --- the fixed, human-authored truth
-    goldens = load_goldens(GOLDEN_PATH)[:10]
+    goldens = load_goldens(GOLDEN_PATH)
 
     # 2. RUN THE INJECTED RETRIEVER on each question to fill retrieval_context,
     #    then build one test case per golden.
@@ -117,8 +115,8 @@ def run(retriever):
 
     # 3. THE METRICS --- recall (did we miss?) and precision (ranked well?)
     metrics = [
-        ContextualRecallMetric(threshold=THRESHOLD, model=JUDGE_MODEL, include_reason=True, async_mode=False),
-        ContextualPrecisionMetric(threshold=THRESHOLD, model=JUDGE_MODEL, include_reason=True, async_mode=False)
+        ContextualRecallMetric(threshold=THRESHOLD, model=JUDGE_MODEL, include_reason=True),
+        ContextualPrecisionMetric(threshold=THRESHOLD, model=JUDGE_MODEL, include_reason=True),
     ]
 
     # 4. EVALUATE --- every metric on every case, batched + parallel, printed report.
@@ -127,22 +125,22 @@ def run(retriever):
         test_cases=test_cases,
         metrics=metrics,
         hyperparameters={
-            "retriever": "base_k5",          # vs "reranked" when you swap it in
+            "retriever": "reranker",          # vs "reranked" when you swap it in
             "embedding_model": "gemini-embedding-001",
             "chunk_size": 1000,
             "chunk_overlap": 150,
             "top_k": 5,
-            "judge_model": JUDGE_MODEL.get_model_name(),
+            "judge_model": JUDGE_MODEL,
             "golden_set": GOLDEN_PATH,
         },
     )
-    return result
+    return summarize_by_metric(result)
 
 
 def run_local():
     """Standalone convenience: build the retriever, then run."""
-    return run(build_retriever())
+    return run(RerankingRetriever())
 
 
 if __name__ == "__main__":
-    print("retriever", run_local())
+    print_summary("retriever", run_local())
