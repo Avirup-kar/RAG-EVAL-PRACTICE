@@ -10,7 +10,7 @@ embeddings = GoogleGenerativeAIEmbeddings(
 )
 
 # Embed a document
-document = "LangChain"
+document = "LangChain is great framework for building applications with LLMs."
 
 vector = embeddings.embed_query(document)
 

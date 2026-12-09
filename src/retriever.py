@@ -96,8 +96,8 @@ def load_store():
         raise ValueError("No VTT transcript files found in data/")
 
     chunks = RecursiveCharacterTextSplitter(
-        chunk_size=750,
-        chunk_overlap=100,
+        chunk_size=1000,
+        chunk_overlap=150,
     ).split_documents(docs)
 
     print(f"Total chunks: {len(chunks)}")
