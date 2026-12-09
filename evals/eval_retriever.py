@@ -97,7 +97,7 @@ THRESHOLD = 0.7
 
 def run(retriever):
     # 1. LOAD the golden set --- the fixed, human-authored truth
-    goldens = load_goldens(GOLDEN_PATH)[:5]
+    goldens = load_goldens(GOLDEN_PATH)[:10]
 
     # 2. RUN THE INJECTED RETRIEVER on each question to fill retrieval_context,
     #    then build one test case per golden.
