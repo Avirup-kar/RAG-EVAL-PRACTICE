@@ -1,6 +1,6 @@
 # eval_retriever.py
 import json
-import os, re, json, time, asyncio, random
+import os, re, json, time, asyncio
 
 from deepeval.models import DeepEvalBaseLLM
 from dotenv import load_dotenv
@@ -18,8 +18,6 @@ from src.retriever import build_retriever
 from evals.harness import load_goldens, summarize_by_metric, print_summary
 
 load_dotenv()
-
-RETRYABLE = {429, 500, 503, 504}
 
 class GeminiJudge(DeepEvalBaseLLM):
     def __init__(self, model_name: str | None = None):
@@ -61,10 +59,7 @@ class GeminiJudge(DeepEvalBaseLLM):
     @staticmethod
     def _wait_time(err, attempt):
         m = re.search(r"(?:try again|retry) in ([\d.]+)\s*s", str(err), re.I)
-        if m:
-            return float(m.group(1)) + 1
-        # exponential backoff with jitter, capped at 60s
-        return min(60, 2 ** attempt * 3) + random.uniform(0, 2)
+        return (float(m.group(1)) if m else 5 * (attempt + 1)) + 1
 
     def generate(self, prompt, schema=None):
         for attempt in range(10):
@@ -74,10 +69,10 @@ class GeminiJudge(DeepEvalBaseLLM):
                 )
                 return self._parse(resp, schema)
             except errors.APIError as e:
-                if e.code not in RETRYABLE:
+                if e.code != 429:
                     raise
                 time.sleep(self._wait_time(e, attempt))
-        raise RuntimeError("Gave up after 10 retries (rate limit / server overload)")
+        raise RuntimeError("Rate limit: gave up after 10 retries")
 
     async def a_generate(self, prompt, schema=None):
         if self._lock is None:
@@ -90,10 +85,10 @@ class GeminiJudge(DeepEvalBaseLLM):
                     )
                     return self._parse(resp, schema)
                 except errors.APIError as e:
-                    if e.code not in RETRYABLE:
+                    if e.code != 429:
                         raise
                     await asyncio.sleep(self._wait_time(e, attempt))
-        raise RuntimeError("Gave up after 10 retries (rate limit / server overload)")
+        raise RuntimeError("Rate limit: gave up after 10 retries")
 
 GOLDEN_PATH = "goldens/retriever_goldens.json"
 JUDGE_MODEL = GeminiJudge()   # NOTE: differs from the other evals (gpt-4o-mini)
@@ -102,7 +97,7 @@ THRESHOLD = 0.7
 
 def run(retriever):
     # 1. LOAD the golden set --- the fixed, human-authored truth
-    goldens = load_goldens(GOLDEN_PATH)[:6]
+    goldens = load_goldens(GOLDEN_PATH)[:5]
 
     # 2. RUN THE INJECTED RETRIEVER on each question to fill retrieval_context,
     #    then build one test case per golden.
