@@ -170,7 +170,7 @@ if __name__ == "__main__":
     retriever = build_retriever()
 
     results = retriever.invoke(
-        "what is regression testing?"
+        "What is the RAG triad??"
     )
 
     for r in results:
