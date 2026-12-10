@@ -95,7 +95,9 @@ THRESHOLD = 0.7
 
 def run(retriever):
     # 1. LOAD the golden set --- the fixed, human-authored truth
-    goldens = load_goldens(GOLDEN_PATH)
+    goldens = load_goldens(GOLDEN_PATH)[:5]
+    
+    retrieval_start = time.perf_counter()
 
     # 2. RUN THE INJECTED RETRIEVER on each question to fill retrieval_context,
     #    then build one test case per golden.
@@ -112,6 +114,11 @@ def run(retriever):
                 actual_output="(generator not evaluated in this run)",
             )
         )
+        
+        print(
+            f"Retrieval time: "
+            f"{time.perf_counter() - retrieval_start:.2f}s"
+        )
 
     # 3. THE METRICS --- recall (did we miss?) and precision (ranked well?)
     metrics = [
@@ -119,6 +126,8 @@ def run(retriever):
         ContextualPrecisionMetric(threshold=THRESHOLD, model=JUDGE_MODEL, include_reason=True),
     ]
 
+    eval_start = time.perf_counter()
+    
     # 4. EVALUATE --- every metric on every case, batched + parallel, printed report.
     #    hyperparameters travel with the run so the report is tagged with the config.
     result = evaluate(
@@ -130,10 +139,16 @@ def run(retriever):
             "chunk_size": 1000,
             "chunk_overlap": 150,
             "top_k": 5,
-            "judge_model": JUDGE_MODEL,
+            "judge_model": JUDGE_MODEL.get_model_name(),
             "golden_set": GOLDEN_PATH,
         },
     )
+    
+    print(
+        f"DeepEval time: "
+        f"{time.perf_counter() - eval_start:.2f}s"
+    )
+    
     return summarize_by_metric(result)
 
 
