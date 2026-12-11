@@ -62,3 +62,69 @@ class RerankingRetriever:
 #         # 3. SORT by score, keep the best top_k
 #         ranked = sorted(zip(candidates, scores), key=lambda x: x[1], reverse=True)
 #         return [doc for doc, _ in ranked[: self.top_k]]    
+
+
+
+# import voyageai
+# from src.retriever import load_store
+# from langsmith import traceable
+
+# # Cloud-based reranker
+# RERANK_MODEL = "rerank-3"
+
+# import time
+# import voyageai
+
+# from src.retriever import load_store
+# from langsmith import traceable
+
+# RERANK_MODEL = "rerank-3"
+
+
+# class RerankingRetriever:
+#     def __init__(self, fetch_k=10, top_k=5):
+#         self.store = load_store()
+#         self.reranker = voyageai.Client(max_retries=3)
+
+#         self.fetch_k = fetch_k
+#         self.top_k = top_k
+
+#         # Free tier: 3 requests per minute.
+#         # Wait 21 seconds between API requests.
+#         self.min_request_interval = 21
+#         self.last_request_time = 0
+
+#     @traceable(run_type="retriever", name="RerankingRetriever")
+#     def invoke(self, query):
+#         # 1. OVER-RETRIEVE
+#         candidates = self.store.similarity_search(
+#             query,
+#             k=self.fetch_k
+#         )
+
+#         if not candidates:
+#             return []
+
+#         # 2. RATE LIMIT: ensure 21 seconds between API requests
+#         elapsed = time.monotonic() - self.last_request_time
+#         wait_time = self.min_request_interval - elapsed
+
+#         if wait_time > 0:
+#             time.sleep(wait_time)
+
+#         # 3. RERANK
+#         result = self.reranker.rerank(
+#             query=query,
+#             documents=[doc.page_content for doc in candidates],
+#             model=RERANK_MODEL,
+#             top_k=min(self.top_k, len(candidates))
+#         )
+
+#         self.last_request_time = time.monotonic()
+
+#         # 4. RETURN RERANKED DOCUMENTS
+#         return [
+#             candidates[item.index]
+#             for item in result.results
+#         ]
+

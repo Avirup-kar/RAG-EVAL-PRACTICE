@@ -17,4 +17,5 @@ dependencies = [
     "pytest>=9.2.0",
     "python-dotenv>=1.2.4",
     "sentence-transformers>=6.3.0",
+    "voyageai>=0.6.1",
 ]
