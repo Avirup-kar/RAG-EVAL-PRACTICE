@@ -6,7 +6,7 @@ load_dotenv()
 
 # Initialize Gemini embedding model
 embeddings = GoogleGenerativeAIEmbeddings(
-    model="gemini-embedding-001"
+    model="models/gemini-embedding-2"
 )
 
 # Embed a document
