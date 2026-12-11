@@ -66,7 +66,7 @@ def load_transcripts():
 def get_embeddings():
 
     return GoogleGenerativeAIEmbeddings(
-        model="models/gemini-embedding-001"
+        model="models/gemini-embedding-2"
     )
 
 
@@ -170,7 +170,7 @@ if __name__ == "__main__":
     retriever = build_retriever()
 
     results = retriever.invoke(
-        "What is the RAG triad??"
+        "What is the regression testing?"
     )
 
     for r in results:

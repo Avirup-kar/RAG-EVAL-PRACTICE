@@ -12,6 +12,7 @@ from deepeval.metrics import ContextualRecallMetric, ContextualPrecisionMetric
 from google import genai
 from google.genai import types, errors
 
+from src.retriever import build_retriever
 from evals.harness import load_goldens, summarize_by_metric, print_summary
 from src.reranker import RerankingRetriever
 
@@ -156,7 +157,7 @@ def run(retriever):
         async_config=AsyncConfig(run_async=True, max_concurrent=3),
         hyperparameters={
             "retriever": "reranker",
-            "embedding_model": "gemini-embedding-001",
+            "embedding_model": "models/gemini-embedding-2",
             "chunk_size": 1000,
             "chunk_overlap": 150,
             "top_k": 5,
@@ -171,7 +172,7 @@ def run(retriever):
 
 def run_local():
     """Standalone convenience: build the retriever, then run."""
-    return run(RerankingRetriever())
+    return run(build_retriever())
 
 
 if __name__ == "__main__":
