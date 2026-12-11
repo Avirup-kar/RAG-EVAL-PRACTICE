@@ -25,3 +25,40 @@ class RerankingRetriever:
         # 3. SORT by score, keep the best top_k
         ranked = sorted(zip(candidates, scores), key=lambda x: x[1], reverse=True)
         return [doc for doc, _ in ranked[: self.top_k]]
+    
+    
+
+
+# import torch
+# from sentence_transformers import CrossEncoder
+# from src.retriever import load_store
+# from langsmith import traceable
+
+# # Multilingual reranker. Downloads once (a bit over 2 GB) on first run.
+# CROSS_ENCODER = "BAAI/bge-reranker-v2-m3"
+
+
+# class RerankingRetriever:
+#     def __init__(self, fetch_k=20, top_k=5):
+#         self.store = load_store()
+#         device = "cuda" if torch.cuda.is_available() else "cpu"
+#         self.reranker = CrossEncoder(CROSS_ENCODER, device=device, max_length=512)
+#         if device == "cuda":
+#             self.reranker.model.half()  # FP16 to save VRAM
+#         self.fetch_k = fetch_k   # how many the bi-encoder brings back (over-retrieve)
+#         self.top_k = top_k       # how many survive after reranking
+
+#     @traceable(run_type="retriever", name="RerankingRetriever")
+#     def invoke(self, query):
+#         # 1. OVER-RETRIEVE: fast bi-encoder, deliberately more than we need
+#         candidates = self.store.similarity_search(query, k=self.fetch_k)
+#         if not candidates:
+#             return []
+
+#         # 2. RERANK: score each (query, chunk) pair TOGETHER with the cross-encoder
+#         pairs = [(query, doc.page_content) for doc in candidates]
+#         scores = self.reranker.predict(pairs, batch_size=8)
+
+#         # 3. SORT by score, keep the best top_k
+#         ranked = sorted(zip(candidates, scores), key=lambda x: x[1], reverse=True)
+#         return [doc for doc, _ in ranked[: self.top_k]]    
