@@ -27,7 +27,7 @@ from evals.harness import load_goldens, summarize_by_metric, print_summary
 load_dotenv()
 
 GOLDEN_PATH = "goldens/faithfulness_dataset.json"
-JUDGE_MODEL = os.getenv("JUDGE_MODEL", "gemini-2.5-flash")
+JUDGE_MODEL = os.getenv("JUDGE_MODEL", "gemini-3.1-flash-lite")
 THRESHOLD = 0.7
 
 
@@ -194,7 +194,6 @@ class GeminiJudge(DeepEvalBaseLLM):
 # --------------------------------------------------
 
 def run(rag):
-
     # Load evaluation queries
     goldens = load_goldens(GOLDEN_PATH)
 
