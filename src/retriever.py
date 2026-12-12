@@ -166,7 +166,6 @@ def build_retriever():
 
 # 5. TEST ---- python src/retriever.py
 if __name__ == "__main__":
-
     retriever = build_retriever()
 
     results = retriever.invoke(

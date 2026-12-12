@@ -115,20 +115,19 @@ def generate_stream(query: str, context: list[str]):
 
 
 # Quick manual test
+# run with: python -m src.rag_pipeline
 if __name__ == "__main__":
+    rag = RagPipeline()          # about 14 s, paid once
+    rag.invoke("warm up")        # first call is slower, so do it now
 
-    ctx = [
-        "Online eval means evaluating your system on live production traffic "
-        "after deployment. It works without an answer key, unlike offline eval."
-    ]
+    while True:
+        q = input("\nQuestion (or 'exit'): ").strip()
+        if q.lower() == "exit":
+            break
+        if not q:
+            continue
 
-    # Non-streaming
-    print(generate("what is online eval?", ctx))
-
-    # #Streaming
-    # print("\n--- streaming ---")
-
-    # for piece in generate_stream("what is online eval?", ctx):
-    #     print(piece, end="", flush=True)
-
-    print()
+        start = time.perf_counter()
+        result = rag.invoke(q)
+        print("\nANSWER:", result["answer"])
+        print(f"\n[{time.perf_counter() - start:.1f}s]")
