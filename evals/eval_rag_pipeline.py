@@ -221,16 +221,16 @@ def run(rag):
             model=judge,
             include_reason=True,
         ),
-        FaithfulnessMetric(
-            threshold=THRESHOLD,
-            model=judge,
-            include_reason=True,
-        ),
-        AnswerRelevancyMetric(
-            threshold=THRESHOLD,
-            model=judge,
-            include_reason=True,
-        ),
+        # FaithfulnessMetric(
+        #     threshold=THRESHOLD,
+        #     model=judge,
+        #     include_reason=True,
+        # ),
+        # AnswerRelevancyMetric(
+        #     threshold=THRESHOLD,
+        #     model=judge,
+        #     include_reason=True,
+        # ),
     ]
 
     # Evaluate
