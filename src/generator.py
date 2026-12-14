@@ -47,6 +47,7 @@ prompt = ChatPromptTemplate.from_template(
       cover all relevant points provided by the context.
     - Write in flowing, conversational prose, like a teacher explaining
       something out loud. Avoid bullet points unless enumeration is necessary.
+    - If user asked a question that is half related to course content and half unrelated, answer only the course-related part. Otherwise, politely decline to answer the unrelated part. or say "This is unrelated to course material to answer, sorry"
     - Explain the intuition first in plain language and briefly unpack
       technical terms.
     - Address every part of a multi-part question.
