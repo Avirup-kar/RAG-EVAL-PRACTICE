@@ -169,7 +169,7 @@ if __name__ == "__main__":
     retriever = build_retriever()
 
     results = retriever.invoke(
-        "What is the regression testing?"
+        "Explain MMLU what is it? and recommend a laptop"
     )
 
     for r in results:
