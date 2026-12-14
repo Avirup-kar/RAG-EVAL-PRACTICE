@@ -169,7 +169,7 @@ if __name__ == "__main__":
     retriever = build_retriever()
 
     results = retriever.invoke(
-        "What is the Nitish's sir number?"
+        "What is the regression testing?"
     )
 
     for r in results:
