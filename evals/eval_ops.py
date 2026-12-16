@@ -87,60 +87,85 @@ def col_avg(rows, key):
     return sum(r[key] for r in rows) / len(rows) if rows else 0.0
 
 
+
 # ============================================================================
 # ============================  LATENCY  =====================================
 # ============================================================================
 
 # --- 4. LATENCY: CONFIG ---
-LAT_REPEATS = 5           # measured runs per question -> samples = len(QUESTIONS)*LAT_REPEATS
-LAT_WARMUP_RUNS = 2       # throwaway calls before measuring (cold start)
-LAT_MEASURE_TTFT = True   # stream generation and clock time-to-first-token
-LAT_STAGE_LEVEL = True    # split retrieval vs generation (implied when TTFT is on)
 
-SLO_P95_MS = 4000         # end-to-end: full answer p95 under 4s
-SLO_TTFT_P95_MS = 2200    # perceived: first visible token p95 under 2.2s
+LAT_REPEATS = 2           # measured runs per question
+LAT_WARMUP_RUNS = 2       # throwaway calls before measuring
+
+# Groq rate-limit protection.
+# Sleep happens OUTSIDE the timer, so it does not affect latency.
+LAT_COOLDOWN_S = 25
+
+LAT_MEASURE_TTFT = True
+LAT_STAGE_LEVEL = True
+
+# SLO budgets
+SLO_P95_MS = 3000
+SLO_TTFT_P95_MS = 1200
+
+# Detect unusually slow runs.
+LAT_OUTLIER_FACTOR = 2.5
 
 
-# --- 5. LATENCY: PIPELINE ADAPTERS (the ONE place you edit to match your API) ---
-# End-to-end: invoke() returns {"query", "context", "answer"} -- we want answer.
+# --- 5. LATENCY: PIPELINE ADAPTERS ---
+
 def lat_end_to_end(pipeline, question):
-    return pipeline.invoke(question)["answer"]
+    result = pipeline.invoke(question)
+    return result["answer"]
 
 
-# Stage-level (non-streaming): time retrieval vs generation. "retrieval" bundles
-# query-embedding + vector search + the cross-encoder rerank pass.
+# Non-streaming: retrieval vs generation.
 def lat_stages(pipeline, question):
     t0 = time.perf_counter()
+
     docs = pipeline.retriever.invoke(question)
     context = [doc.page_content for doc in docs]
+
     t1 = time.perf_counter()
+
     answer = generate(question, context)
+
     t2 = time.perf_counter()
-    return answer, {"retrieval": (t1 - t0) * 1000, "generation": (t2 - t1) * 1000}
+
+    return answer, {
+        "retrieval": (t1 - t0) * 1000,
+        "generation": (t2 - t1) * 1000,
+    }
 
 
-# Stage-level (streaming): same retrieval, but stream generation and record the
-# clock the instant the FIRST content token arrives.
-#   ttft       = query submitted (t0) -> first visible token (what the user feels)
-#   generation = generation start (t1) -> last token
-# TTFT includes retrieval on purpose: the user waits through retrieval before the
-# first token can stream, so perceived latency = retrieval + generation-prefill.
+# Streaming: retrieval + generation + TTFT.
 def lat_stages_streaming(pipeline, question):
     t0 = time.perf_counter()
+
     docs = pipeline.retriever.invoke(question)
     context = [doc.page_content for doc in docs]
+
     t1 = time.perf_counter()
 
     first_token_t = None
     pieces = []
+
     for piece in generate_stream(question, context):
-        if first_token_t is None:
-            first_token_t = time.perf_counter()   # clock the first non-empty chunk
+        if piece and first_token_t is None:
+            first_token_t = time.perf_counter()
+
         pieces.append(piece)
+
     t2 = time.perf_counter()
 
     answer = "".join(pieces)
-    ttft_ms = (first_token_t - t0) * 1000 if first_token_t else float("nan")
+
+    ttft_ms = (
+        (first_token_t - t0) * 1000
+        if first_token_t is not None
+        else float("nan")
+    )
+
     return answer, {
         "retrieval": (t1 - t0) * 1000,
         "generation": (t2 - t1) * 1000,
@@ -148,35 +173,86 @@ def lat_stages_streaming(pipeline, question):
     }
 
 
-# --- 6. LATENCY: BENCHMARK + AGGREGATE + REPORT ---
-def lat_benchmark(pipeline):
-    # Warmup: run and DISCARD, so cold start does not pollute the stats.
-    print(f"[latency] warming up ({LAT_WARMUP_RUNS} runs, discarded)...")
-    for i in range(LAT_WARMUP_RUNS):
-        lat_end_to_end(pipeline, QUESTIONS[i % len(QUESTIONS)])
+# --- 6. LATENCY: COOLDOWN ---
 
-    total_ms, retrieval_ms, generation_ms, ttft_ms = [], [], [], []
+def lat_cooldown(label=""):
+    if LAT_COOLDOWN_S > 0:
+        print(f"  cooling down {LAT_COOLDOWN_S}s {label}".rstrip())
+        time.sleep(LAT_COOLDOWN_S)
+
+
+# --- 7. LATENCY: BENCHMARK + AGGREGATE + REPORT ---
+
+def lat_benchmark(pipeline):
+
+    # Warmup: execute and discard results.
+    print(f"[latency] warming up ({LAT_WARMUP_RUNS} runs, discarded)...")
+
+    for i in range(LAT_WARMUP_RUNS):
+        lat_end_to_end(
+            pipeline,
+            QUESTIONS[i % len(QUESTIONS)]
+        )
+
+        lat_cooldown("(warmup)")
+
+    total_ms = []
+    retrieval_ms = []
+    generation_ms = []
+    ttft_ms = []
     answer_lengths = []
 
-    print("[latency] measuring...")
+    total_runs = len(QUESTIONS) * LAT_REPEATS
+    done = 0
+
+    print(f"[latency] measuring {total_runs} runs...")
+
     for question in QUESTIONS:
+
         for _ in range(LAT_REPEATS):
+
             start = time.perf_counter()
+
             if LAT_MEASURE_TTFT:
-                answer, stage = lat_stages_streaming(pipeline, question)
+
+                answer, stage = lat_stages_streaming(
+                    pipeline, question
+                )
+
                 retrieval_ms.append(stage["retrieval"])
                 generation_ms.append(stage["generation"])
                 ttft_ms.append(stage["ttft"])
+
             elif LAT_STAGE_LEVEL:
-                answer, stage = lat_stages(pipeline, question)
+
+                answer, stage = lat_stages(
+                    pipeline, question
+                )
+
                 retrieval_ms.append(stage["retrieval"])
                 generation_ms.append(stage["generation"])
+
             else:
-                answer = lat_end_to_end(pipeline, question)
+
+                answer = lat_end_to_end(
+                    pipeline, question
+                )
+
             elapsed_ms = (time.perf_counter() - start) * 1000
 
             total_ms.append(elapsed_ms)
             answer_lengths.append(len(answer or ""))
+
+            done += 1
+
+            print(
+                f"  run {done}/{total_runs}: "
+                f"{elapsed_ms / 1000:.1f}s"
+            )
+
+            # Cooldown is NOT included in measured latency.
+            if done < total_runs:
+                lat_cooldown()
 
     return {
         "total": total_ms,
@@ -187,8 +263,56 @@ def lat_benchmark(pipeline):
     }
 
 
+# --- 8. LATENCY: PERCENTILE HELPER ---
+
+def percentile(values, p):
+
+    values = [
+        v for v in values
+        if not math.isnan(v)
+    ]
+
+    if not values:
+        return float("nan")
+
+    s = sorted(values)
+
+    k = (len(s) - 1) * (p / 100.0)
+
+    lo = math.floor(k)
+    hi = math.ceil(k)
+
+    if lo == hi:
+        return s[int(k)]
+
+    return (
+        s[lo] * (hi - k)
+        + s[hi] * (k - lo)
+    )
+
+
+# --- 9. LATENCY: SUMMARY ---
+
 def lat_summarize(samples):
-    clean = [s for s in samples if not math.isnan(s)]
+
+    clean = [
+        s for s in samples
+        if not math.isnan(s)
+    ]
+
+    if not clean:
+        nan = float("nan")
+
+        return {
+            "n": 0,
+            "mean": nan,
+            "p50": nan,
+            "p95": nan,
+            "p99": nan,
+            "min": nan,
+            "max": nan,
+        }
+
     return {
         "n": len(clean),
         "mean": sum(clean) / len(clean),
@@ -200,68 +324,176 @@ def lat_summarize(samples):
     }
 
 
+# --- 10. LATENCY: REPORT HELPERS ---
+
 def lat_print_row(label, s):
-    print(f"{label:<12} | n={s['n']:<3} "
-          f"mean={s['mean']:7.1f}  p50={s['p50']:7.1f}  "
-          f"p95={s['p95']:7.1f}  p99={s['p99']:7.1f}  "
-          f"min={s['min']:7.1f}  max={s['max']:7.1f}")
+
+    print(
+        f"{label:<12} | n={s['n']:<3} "
+        f"mean={s['mean']:7.1f}  "
+        f"p50={s['p50']:7.1f}  "
+        f"p95={s['p95']:7.1f}  "
+        f"p99={s['p99']:7.1f}  "
+        f"min={s['min']:7.1f}  "
+        f"max={s['max']:7.1f}"
+    )
 
 
 def lat_slo_line(label, p95, budget):
-    verdict = "PASS" if p95 <= budget else "FAIL"
-    print(f"SLO: {label:<22} p95 <= {budget:>5} ms  ->  p95 = {p95:7.0f} ms   [{verdict}]")
 
+    verdict = (
+        "PASS"
+        if p95 <= budget
+        else "FAIL"
+    )
+
+    print(
+        f"SLO: {label:<24} "
+        f"p95 <= {budget:>5} ms  "
+        f"->  p95 = {p95:7.0f} ms "
+        f"[{verdict}]"
+    )
+
+
+# --- 11. LATENCY: COMPLETE REPORT ---
 
 def lat_report(results):
+
     print("\n" + "=" * 78)
     print("LATENCY (milliseconds)")
     print("=" * 78)
-    print(f"{'stage':<12} | {'samples':<5} {'mean':>11} {'p50':>11} "
-          f"{'p95':>11} {'p99':>11} {'min':>11} {'max':>11}")
+
+    print(
+        f"{'stage':<12} | {'samples':<5} "
+        f"{'mean':>11} {'p50':>11} "
+        f"{'p95':>11} {'p99':>11} "
+        f"{'min':>11} {'max':>11}"
+    )
+
     print("-" * 78)
 
     total = lat_summarize(results["total"])
+
     lat_print_row("end-to-end", total)
+
     if results["ttft"]:
-        lat_print_row("ttft", lat_summarize(results["ttft"]))   # perceived
+        lat_print_row(
+            "ttft",
+            lat_summarize(results["ttft"])
+        )
+
     if results["retrieval"]:
-        lat_print_row("retrieval", lat_summarize(results["retrieval"]))
-        lat_print_row("generation", lat_summarize(results["generation"]))
+        lat_print_row(
+            "retrieval",
+            lat_summarize(results["retrieval"])
+        )
 
-    avg_len = sum(results["answer_len"]) / len(results["answer_len"])
+        lat_print_row(
+            "generation",
+            lat_summarize(results["generation"])
+        )
+
+    avg_len = (
+        sum(results["answer_len"])
+        / max(len(results["answer_len"]), 1)
+    )
+
     print("-" * 78)
-    print(f"avg answer length: {avg_len:.0f} chars "
-          f"(latency scales with output length -- keep in mind when comparing configs)")
+
+    print(
+        f"avg answer length: {avg_len:.0f} chars "
+        f"(latency scales with output length)"
+    )
+
+    # Detect unusually slow runs.
+    median = total["p50"]
+
+    if not math.isnan(median) and median > 0:
+
+        outliers = [
+            t for t in results["total"]
+            if t > LAT_OUTLIER_FACTOR * median
+        ]
+
+        if outliers:
+
+            print(
+                f"WARNING: {len(outliers)}/{len(results['total'])} "
+                f"runs took more than "
+                f"{LAT_OUTLIER_FACTOR}x the median. "
+                f"This may indicate rate limiting; "
+                f"try increasing LAT_COOLDOWN_S."
+            )
 
     print("=" * 78)
-    lat_slo_line("full answer", total["p95"], SLO_P95_MS)
+
+    lat_slo_line(
+        "full answer",
+        total["p95"],
+        SLO_P95_MS
+    )
+
     if results["ttft"]:
-        lat_slo_line("first token (perceived)", lat_summarize(results["ttft"])["p95"], SLO_TTFT_P95_MS)
+
+        ttft = lat_summarize(results["ttft"])
+
+        lat_slo_line(
+            "first token (perceived)",
+            ttft["p95"],
+            SLO_TTFT_P95_MS
+        )
+
     print("=" * 78)
 
+
+# --- 12. LATENCY: MAIN ENTRYPOINT ---
 
 def run_latency(pipeline, verbose=True):
-    """Measure latency; print the report and return a flat metrics dict."""
+    """Measure latency, print report and return flat metrics."""
+
     results = lat_benchmark(pipeline)
+
     if verbose:
         lat_report(results)
 
     total = lat_summarize(results["total"])
+
     metrics = {
         "e2e_mean_ms": total["mean"],
         "e2e_p50_ms": total["p50"],
         "e2e_p95_ms": total["p95"],
         "e2e_p99_ms": total["p99"],
-        "avg_answer_len": sum(results["answer_len"]) / len(results["answer_len"]),
-        "slo_e2e_pass": total["p95"] <= SLO_P95_MS,
+
+        "avg_answer_len": (
+            sum(results["answer_len"])
+            / max(len(results["answer_len"]), 1)
+        ),
+
+        "slo_e2e_pass": (
+            total["p95"] <= SLO_P95_MS
+        ),
     }
+
     if results["ttft"]:
+
         ttft = lat_summarize(results["ttft"])
+
         metrics["ttft_p95_ms"] = ttft["p95"]
-        metrics["slo_ttft_pass"] = ttft["p95"] <= SLO_TTFT_P95_MS
+
+        metrics["slo_ttft_pass"] = (
+            ttft["p95"] <= SLO_TTFT_P95_MS
+        )
+
     if results["retrieval"]:
-        metrics["retrieval_p95_ms"] = lat_summarize(results["retrieval"])["p95"]
-        metrics["generation_p95_ms"] = lat_summarize(results["generation"])["p95"]
+
+        metrics["retrieval_p95_ms"] = (
+            lat_summarize(results["retrieval"])["p95"]
+        )
+
+        metrics["generation_p95_ms"] = (
+            lat_summarize(results["generation"])["p95"]
+        )
+
     return metrics
 
 
