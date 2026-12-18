@@ -18,8 +18,6 @@ This repository provides a simple workspace for testing how well a RAG pipeline 
 ### Retrieval
 
 - Precision and recall
-- Mean Reciprocal Rank (MRR)
-- Normalized Discounted Cumulative Gain (NDCG)
 - Retrieved context relevance
 
 ### Generation
