@@ -8,5 +8,5 @@ __pycache__/
 
 .venv/
 venv/
-# Local ChromaDB vector store
+# ChromaDB local vector database
 chroma_store/
