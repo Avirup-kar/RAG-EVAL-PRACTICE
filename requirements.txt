@@ -1,0 +1,9 @@
+deepeval==4.3.7
+langchain-chroma==1.2.0
+langchain-google-genai==4.5.4
+langchain-groq==1.2.1
+pip==26.2.1
+pipdeptree==4.2.23
+pywin32==312
+sentence-transformers==6.3.0
+voyageai==0.6.1
