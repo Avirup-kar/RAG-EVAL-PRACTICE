@@ -1,3 +1,4 @@
+
 .env
 .env.*
 !.env.example
@@ -8,9 +9,6 @@ __pycache__/
 
 .venv/
 venv/
-<<<<<<< HEAD
+
 # ChromaDB local vector database
-=======
-# Local ChromaDB vector store
->>>>>>> c133aab (Ignore local ChromaDB vector store)
 chroma_store/
