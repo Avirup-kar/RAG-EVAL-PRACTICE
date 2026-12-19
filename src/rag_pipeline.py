@@ -55,7 +55,7 @@ class GroqQueryRewriter:
                    DO NOT rewrite it.
 
                 2. If the query is vague, incomplete, conversational,
-                   contains unnecessary words, or has unclear references,
+                   contains unnecessary words, or has unclear references or spelling mistakes, rewrite it to be more precise and retrieval-friendly.
                    rewrite it.
 
                 3. Preserve the original meaning and intent.
