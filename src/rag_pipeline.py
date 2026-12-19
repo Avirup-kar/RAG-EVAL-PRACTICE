@@ -120,7 +120,8 @@ class RagPipeline:
 
         # 1. QUERY REWRITING
         search_query = self.query_rewriter.invoke(query)
-
+        print(f"Rewritten query: {search_query}")
+        
         # 2. RETRIEVE + RERANK
         docs = self.retriever.invoke(search_query)
 
